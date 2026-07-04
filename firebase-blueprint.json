@@ -1,0 +1,146 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Student, Coordinator, or Admin user accounts",
+      "properties": {
+        "fullName": { "type": "string" },
+        "course": { "type": "string" },
+        "year": { "type": "string" },
+        "rollNumber": { "type": "string" },
+        "mobileNumber": { "type": "string" },
+        "email": { "type": "string" },
+        "department": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      }
+    },
+    "Event": {
+      "title": "Society Event",
+      "description": "Events organized by Arunoday Hindi Sahitya Sabha",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "date": { "type": "string" },
+        "time": { "type": "string" },
+        "venue": { "type": "string" },
+        "registrationDeadline": { "type": "string" },
+        "posterUrl": { "type": "string" },
+        "maxParticipants": { "type": "number" },
+        "status": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      }
+    },
+    "EventRegistration": {
+      "title": "Event Pass & Registration",
+      "description": "Student event pass with verification QR token",
+      "properties": {
+        "passId": { "type": "string" },
+        "userId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "rollNumber": { "type": "string" },
+        "course": { "type": "string" },
+        "eventId": { "type": "string" },
+        "eventTitle": { "type": "string" },
+        "registrationNumber": { "type": "string" },
+        "qrToken": { "type": "string" },
+        "status": { "type": "string" },
+        "scannedAt": { "type": "string" },
+        "scannedBy": { "type": "string" },
+        "createdAt": { "type": "string" }
+      }
+    },
+    "Magazine": {
+      "title": "Rashmi Patrika Issue",
+      "description": "Society literature magazine release",
+      "properties": {
+        "title": { "type": "string" },
+        "issueNumber": { "type": "string" },
+        "publicationDate": { "type": "string" },
+        "coverImage": { "type": "string" },
+        "fileUrl": { "type": "string" },
+        "format": { "type": "string" },
+        "status": { "type": "string" },
+        "downloadCount": { "type": "number" },
+        "createdAt": { "type": "string" }
+      }
+    },
+    "GalleryAlbum": {
+      "title": "Media Album",
+      "description": "Event photos and videos",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "eventName": { "type": "string" },
+        "coverImage": { "type": "string" },
+        "date": { "type": "string" },
+        "category": { "type": "string" },
+        "status": { "type": "string" },
+        "isFeatured": { "type": "boolean" },
+        "photos": { "type": "array" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      }
+    },
+    "TeamMember": {
+      "title": "Team Member",
+      "description": "Faculty coordinators and student council executives managing Hindi Literary Society",
+      "properties": {
+        "name": { "type": "string" },
+        "position": { "type": "string" },
+        "department": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "bio": { "type": "string" },
+        "order": { "type": "number" },
+        "roleCategory": { "type": "string" },
+        "session": { "type": "string" },
+        "committee": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "linkedinUrl": { "type": "string" },
+        "instagramUrl": { "type": "string" },
+        "status": { "type": "string", "enum": ["Active", "Inactive"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      }
+    },
+    "Notice": {
+      "title": "Notice Board Post",
+      "description": "Announcements, meeting circulars, and competition results",
+      "properties": {
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "category": { "type": "string" },
+        "isPinned": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      }
+    },
+    "AuditLog": {
+      "title": "Audit Trail",
+      "description": "System security and administrative actions",
+      "properties": {
+        "action": { "type": "string" },
+        "details": { "type": "string" },
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "timestamp": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "collections": {
+      "users": { "entity": "User" },
+      "events": { "entity": "Event" },
+      "event_registrations": { "entity": "EventRegistration" },
+      "magazines": { "entity": "Magazine" },
+      "gallery_albums": { "entity": "GalleryAlbum" },
+      "team_members": { "entity": "TeamMember" },
+      "notices": { "entity": "Notice" },
+      "audit_logs": { "entity": "AuditLog" }
+    }
+  }
+}

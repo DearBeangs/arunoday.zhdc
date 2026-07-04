@@ -1,0 +1,6 @@
+{
+  "name": "Arunoday Hindi Sahitya Sabha",
+  "description": "Digital platform for Arunoday Hindi Literary Society of Zakir Husain Delhi College featuring event registrations, QR event passes, Rashmi Patrika magazine archive, attendance verification, and admin dashboard.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
