@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { SocietyEvent, MagazineIssue, TeamMember, Notice, EventRegistration, UserProfile, RegistrationStatus, SimulatedEmail, GalleryAlbum, AcademicSession, Certificate, Feedback, EventReport, RepoDocument, CertificateType, HallOfFameCategory, HallOfFameEntry } from '../types';
 import { repository } from '../lib/repository';
-import { auth, signInWithGoogle, logoutUser, db, createAuditLog, cleanObject } from '../lib/firebase';
+import { auth, signInWithGoogle, logoutUser, db, createAuditLog, cleanObject, uploadAnyBase64InObject } from '../lib/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
 import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
 import { DEMO_COORDINATOR } from '../data/mockData';
@@ -294,7 +294,7 @@ export function useAppViewModel() {
             }
           } else {
             // Create user profile if missing
-            const role = firebaseUser.email === 'mdw090874@gmail.com' ? 'admin' : 'student';
+            const role = firebaseUser.email === 'mdw090874@gmail.com' ? 'superadmin' : 'student';
             const prof: UserProfile = {
               uid: firebaseUser.uid,
               fullName: firebaseUser.displayName || 'Hindi Sahitya Student',
@@ -315,7 +315,7 @@ export function useAppViewModel() {
         } catch (err) {
           console.error("Failed to load user profile from Firestore:", err);
           // Fallback to transient profile if DB read fails (e.g. offline)
-          const role = firebaseUser.email === 'mdw090874@gmail.com' ? 'admin' : 'student';
+          const role = firebaseUser.email === 'mdw090874@gmail.com' ? 'superadmin' : 'student';
           const prof: UserProfile = {
             uid: firebaseUser.uid,
             fullName: firebaseUser.displayName || 'Hindi Sahitya Student',
@@ -354,13 +354,16 @@ export function useAppViewModel() {
       console.warn('Google sign-in popup blocked or failed in iframe:', e);
       const isPopupClosed = e?.code === 'auth/popup-closed-by-user' || e?.message?.includes('popup-closed-by-user');
       const isPopupBlocked = e?.code === 'auth/popup-blocked' || e?.message?.includes('popup-blocked');
+      const isUnauthorizedDomain = e?.code === 'auth/unauthorized-domain' || e?.message?.includes('unauthorized-domain');
       
       if (isPopupClosed) {
-        setAuthError('Google लॉगिन पॉपअप बंद कर दिया गया था। कृपया फिर से प्रयास करें।');
+        setAuthError('Google लॉगिन पॉपअप बंद कर दिया गया था। कृपया फिर से प्रयास करें। (Google sign-in popup was closed by user.)');
       } else if (isPopupBlocked) {
-        setAuthError('ब्राउज़र ने Google लॉगिन पॉपअप को अवरुद्ध कर दिया है। कृपया पॉपअप की अनुमति दें।');
+        setAuthError('ब्राउज़र ने Google लॉगिन पॉपअप को अवरुद्ध कर दिया है। कृपया पॉपअप की अनुमति दें। (Browser blocked the sign-in popup.)');
+      } else if (isUnauthorizedDomain) {
+        setAuthError(`अनधिकृत डोमेन (Unauthorized Domain): कृपया अपने फायरबेस कंसोल (Authentication -> Settings -> Authorized Domains) में इस डोमेन को जोड़ें: "${window.location.hostname}"`);
       } else {
-        setAuthError('लॉगिन विफल रहा: ' + (e?.message || e));
+        setAuthError('Google लॉगिन विफल रहा: ' + (e?.message || e));
       }
       throw e;
     }
@@ -385,7 +388,7 @@ export function useAppViewModel() {
           await repository.addAuditLogDirect('USER_LOGIN', 'User logged in via Email/Password', data.uid, data.email);
         }
       } else {
-        const role = user.email === 'mdw090874@gmail.com' ? 'admin' : 'student';
+        const role = user.email === 'mdw090874@gmail.com' ? 'superadmin' : 'student';
         const prof: UserProfile = {
           uid: user.uid,
           fullName: user.displayName || 'Delhi University Student',
@@ -411,7 +414,7 @@ export function useAppViewModel() {
       console.error('Email login error:', e);
       let msg = 'लॉगिन विफल: ' + (e?.message || e);
       if (e?.code === 'auth/wrong-password' || e?.code === 'auth/user-not-found' || e?.code === 'auth/invalid-credential') {
-        msg = 'अवैध ईमेल या पासवर्ड (Wrong email or password).';
+        msg = 'अवैध ईमेल या पासवर्ड। कृपया सुनिश्चित करें कि आप पहले पंजीकरण (Register) कर चुके हैं। (Wrong email or password. Please make sure you have registered first.)';
       } else if (e?.code === 'auth/operation-not-allowed') {
         msg = 'ईमेल/पासवर्ड लॉगिन विकल्प आपके फायरबेस प्रोजेक्ट में बंद है। कृपया फायरबेस कंसोल -> Authentication -> Sign-in method में जाकर "Email/Password" को चालू करें। (Email/Password sign-in is disabled. Please enable it under Build > Authentication > Sign-in method in your Firebase Console.)';
       }
@@ -441,7 +444,7 @@ export function useAppViewModel() {
         college: profileData.college || 'Zakir Husain Delhi College',
         department: profileData.department || 'Department of Hindi',
         photoURL: profileData.photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80',
-        role: 'student',
+        role: profileData.email === 'mdw090874@gmail.com' ? 'superadmin' : 'student',
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
@@ -779,11 +782,20 @@ export function useAppViewModel() {
   // Profile Actions
   const updateUserProfile = async (updatedData: Partial<UserProfile>) => {
     if (!currentUser) return;
-    const newProfile: UserProfile = {
+    let newProfile: UserProfile = {
       ...currentUser,
       ...updatedData,
       updatedAt: new Date().toISOString()
     };
+
+    if (newProfile.photoURL && newProfile.photoURL.startsWith('data:')) {
+      try {
+        const uploadedProfile = await uploadAnyBase64InObject(newProfile, 'users');
+        newProfile = uploadedProfile;
+      } catch (err) {
+        console.error('Failed to upload user profile photo to Firebase Storage:', err);
+      }
+    }
 
     setCurrentUser(newProfile);
 

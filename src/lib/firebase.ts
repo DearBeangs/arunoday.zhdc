@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
 import { initializeFirestore, doc, getDoc, setDoc, updateDoc, collection, addDoc, getDocFromServer, setLogLevel } from 'firebase/firestore';
+import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { UserProfile, UserRole, AuditLog } from '../types';
 
@@ -10,13 +11,77 @@ setLogLevel('error');
 // Initialize Firebase App
 export const app = initializeApp(firebaseConfig);
 
-// Initialize Firestore Enterprise Edition with Database ID & force long-polling
-export const db = initializeFirestore(app, {
-  experimentalForceLongPolling: true
-}, firebaseConfig.firestoreDatabaseId);
+// Initialize Firestore Enterprise Edition with Database ID if specified
+const dbId = (firebaseConfig as any).firestoreDatabaseId;
+export const db = dbId
+  ? initializeFirestore(app, { experimentalForceLongPolling: true }, dbId)
+  : initializeFirestore(app, { experimentalForceLongPolling: true });
 
 // Initialize Auth
 export const auth = getAuth(app);
+
+// Initialize Storage
+export const storage = getStorage(app);
+
+export async function uploadFileToStorage(file: File | Blob, path: string): Promise<string> {
+  const fileRef = ref(storage, path);
+  const snapshot = await uploadBytes(fileRef, file);
+  return await getDownloadURL(snapshot.ref);
+}
+
+export async function uploadBase64ToStorage(base64DataUrl: string, path: string): Promise<string> {
+  if (!base64DataUrl || !base64DataUrl.startsWith('data:')) {
+    return base64DataUrl;
+  }
+  const response = await fetch(base64DataUrl);
+  const blob = await response.blob();
+  return await uploadFileToStorage(blob, path);
+}
+
+export async function uploadAnyBase64InObject(obj: any, pathPrefix: string): Promise<any> {
+  if (obj === null || obj === undefined) return obj;
+  
+  if (typeof obj === 'string') {
+    if (obj.startsWith('data:')) {
+      let extension = 'bin';
+      const mimeMatch = obj.match(/^data:([^;]+);base64,/);
+      if (mimeMatch) {
+        const mime = mimeMatch[1];
+        if (mime === 'image/jpeg' || mime === 'image/jpg') extension = 'jpg';
+        else if (mime === 'image/png') extension = 'png';
+        else if (mime === 'image/webp') extension = 'webp';
+        else if (mime === 'image/gif') extension = 'gif';
+        else if (mime === 'application/pdf') extension = 'pdf';
+        else if (mime === 'application/msword') extension = 'doc';
+        else if (mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') extension = 'docx';
+      }
+      const uniqueFilename = `${Date.now()}-${Math.floor(Math.random() * 1000000)}.${extension}`;
+      const path = `${pathPrefix}/${uniqueFilename}`;
+      try {
+        const downloadUrl = await uploadBase64ToStorage(obj, path);
+        return downloadUrl;
+      } catch (err) {
+        console.error('Failed to upload Base64 to Storage, falling back to original value:', err);
+        return obj;
+      }
+    }
+    return obj;
+  }
+  
+  if (Array.isArray(obj)) {
+    return await Promise.all(obj.map(item => uploadAnyBase64InObject(item, pathPrefix)));
+  }
+  
+  if (typeof obj === 'object') {
+    const cleaned: any = {};
+    for (const key of Object.keys(obj)) {
+      cleaned[key] = await uploadAnyBase64InObject(obj[key], pathPrefix);
+    }
+    return cleaned;
+  }
+  
+  return obj;
+}
 
 export function cleanObject<T>(obj: T): T {
   if (obj === null || obj === undefined) return obj;
@@ -78,9 +143,8 @@ export async function signInWithGoogle(): Promise<UserProfile> {
     if (userSnapshot.exists()) {
       return userSnapshot.data() as UserProfile;
     } else {
-      // Create default student/visitor profile
       // Check if runtime admin email
-      const role: UserRole = user.email === 'mdw090874@gmail.com' ? 'admin' : 'student';
+      const role: UserRole = user.email === 'mdw090874@gmail.com' ? 'superadmin' : 'student';
       
       const newProfile: UserProfile = {
         uid: user.uid,

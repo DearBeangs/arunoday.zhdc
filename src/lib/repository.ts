@@ -1,5 +1,5 @@
 import { collection, getDocs, getDoc, doc, setDoc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
-import { db, auth, handleFirestoreError, OperationType, cleanObject } from './firebase';
+import { db, auth, handleFirestoreError, OperationType, cleanObject, uploadAnyBase64InObject } from './firebase';
 import { SocietyEvent, MagazineIssue, TeamMember, Notice, GalleryItem, EventRegistration, RegistrationStatus, GalleryAlbum, UserProfile, AcademicSession, Certificate, RepoDocument, Feedback, EventReport, HallOfFameCategory, HallOfFameEntry } from '../types';
 import { INITIAL_EVENTS, INITIAL_MAGAZINES, INITIAL_TEAM, INITIAL_NOTICES, INITIAL_GALLERY, INITIAL_GALLERY_ALBUMS, INITIAL_HOF_CATEGORIES, INITIAL_HOF_ENTRIES } from '../data/mockData';
 
@@ -14,6 +14,10 @@ export class ArunodayRepository {
     try {
       const snap = await getDocs(collection(db, 'events'));
       if (snap.empty) {
+        // Auto-seed missing events collection
+        for (const evt of INITIAL_EVENTS) {
+          setDoc(doc(db, 'events', evt.id), cleanObject(evt)).catch(err => console.warn('Seeding event failed:', err));
+        }
         return INITIAL_EVENTS;
       }
       return snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SocietyEvent));
@@ -24,7 +28,8 @@ export class ArunodayRepository {
 
   async saveEvent(event: SocietyEvent): Promise<void> {
     try {
-      await setDoc(doc(db, 'events', event.id), cleanObject(event));
+      const uploaded = await uploadAnyBase64InObject(event, 'events');
+      await setDoc(doc(db, 'events', event.id), cleanObject(uploaded));
     } catch (e) {
       console.warn('Saving event to local mock cache:', e);
       const idx = INITIAL_EVENTS.findIndex(x => x.id === event.id);
@@ -46,7 +51,13 @@ export class ArunodayRepository {
   async getMagazines(): Promise<MagazineIssue[]> {
     try {
       const snap = await getDocs(collection(db, 'magazines'));
-      if (snap.empty) return INITIAL_MAGAZINES;
+      if (snap.empty) {
+        // Auto-seed missing magazines collection
+        for (const mag of INITIAL_MAGAZINES) {
+          setDoc(doc(db, 'magazines', mag.id), cleanObject(mag)).catch(err => console.warn('Seeding magazine failed:', err));
+        }
+        return INITIAL_MAGAZINES;
+      }
       return snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as MagazineIssue));
     } catch {
       return INITIAL_MAGAZINES;
@@ -55,7 +66,8 @@ export class ArunodayRepository {
 
   async saveMagazine(magazine: MagazineIssue): Promise<void> {
     try {
-      await setDoc(doc(db, 'magazines', magazine.id), cleanObject(magazine));
+      const uploaded = await uploadAnyBase64InObject(magazine, 'magazines');
+      await setDoc(doc(db, 'magazines', magazine.id), cleanObject(uploaded));
     } catch {
       INITIAL_MAGAZINES.unshift(magazine);
     }
@@ -75,7 +87,13 @@ export class ArunodayRepository {
   async getTeamMembers(): Promise<TeamMember[]> {
     try {
       const snap = await getDocs(collection(db, 'team_members'));
-      if (snap.empty) return INITIAL_TEAM;
+      if (snap.empty) {
+        // Auto-seed missing team_members collection
+        for (const mem of INITIAL_TEAM) {
+          setDoc(doc(db, 'team_members', mem.id), cleanObject(mem)).catch(err => console.warn('Seeding team member failed:', err));
+        }
+        return INITIAL_TEAM;
+      }
       return snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as TeamMember));
     } catch {
       return INITIAL_TEAM;
@@ -85,7 +103,8 @@ export class ArunodayRepository {
   async saveTeamMember(member: TeamMember): Promise<void> {
     const path = `team_members/${member.id}`;
     try {
-      await setDoc(doc(db, 'team_members', member.id), cleanObject(member));
+      const uploaded = await uploadAnyBase64InObject(member, 'team_members');
+      await setDoc(doc(db, 'team_members', member.id), cleanObject(uploaded));
     } catch (e) {
       handleFirestoreError(e, OperationType.WRITE, path);
     }
@@ -105,6 +124,10 @@ export class ArunodayRepository {
     try {
       const snap = await getDocs(collection(db, 'notices'));
       if (snap.empty) {
+        // Auto-seed missing notices collection
+        for (const n of INITIAL_NOTICES) {
+          setDoc(doc(db, 'notices', n.id), cleanObject(n)).catch(err => console.warn('Seeding notice failed:', err));
+        }
         return isAdmin 
           ? INITIAL_NOTICES 
           : INITIAL_NOTICES.filter(n => n.status !== 'draft');
@@ -128,7 +151,8 @@ export class ArunodayRepository {
 
   async saveNotice(notice: Notice): Promise<void> {
     try {
-      await setDoc(doc(db, 'notices', notice.id), cleanObject(notice));
+      const uploaded = await uploadAnyBase64InObject(notice, 'notices');
+      await setDoc(doc(db, 'notices', notice.id), cleanObject(uploaded));
     } catch {
       const idx = INITIAL_NOTICES.findIndex(n => n.id === notice.id);
       if (idx >= 0) {
@@ -160,6 +184,10 @@ export class ArunodayRepository {
     try {
       const snap = await getDocs(collection(db, 'gallery_albums'));
       if (snap.empty) {
+        // Auto-seed missing gallery_albums collection
+        for (const alb of INITIAL_GALLERY_ALBUMS) {
+          setDoc(doc(db, 'gallery_albums', alb.id), cleanObject(alb)).catch(err => console.warn('Seeding gallery album failed:', err));
+        }
         return INITIAL_GALLERY_ALBUMS;
       }
       return snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as GalleryAlbum));
@@ -171,7 +199,8 @@ export class ArunodayRepository {
   async saveGalleryAlbum(album: GalleryAlbum): Promise<void> {
     const path = `gallery_albums/${album.id}`;
     try {
-      await setDoc(doc(db, 'gallery_albums', album.id), cleanObject(album));
+      const uploaded = await uploadAnyBase64InObject(album, 'gallery_albums');
+      await setDoc(doc(db, 'gallery_albums', album.id), cleanObject(uploaded));
     } catch (e) {
       console.warn("Firestore saveGalleryAlbum error, falling back to mock:", e);
       const idx = INITIAL_GALLERY_ALBUMS.findIndex(x => x.id === album.id);
@@ -203,6 +232,10 @@ export class ArunodayRepository {
     try {
       const snap = await getDocs(collection(db, 'hof_categories'));
       if (snap.empty) {
+        // Auto-seed missing hof_categories collection
+        for (const cat of INITIAL_HOF_CATEGORIES) {
+          setDoc(doc(db, 'hof_categories', cat.id), cleanObject(cat)).catch(err => console.warn('Seeding hof category failed:', err));
+        }
         return INITIAL_HOF_CATEGORIES;
       }
       return snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as HallOfFameCategory));
@@ -243,6 +276,10 @@ export class ArunodayRepository {
     try {
       const snap = await getDocs(collection(db, 'hof_entries'));
       if (snap.empty) {
+        // Auto-seed missing hof_entries collection
+        for (const ent of INITIAL_HOF_ENTRIES) {
+          setDoc(doc(db, 'hof_entries', ent.id), cleanObject(ent)).catch(err => console.warn('Seeding hof entry failed:', err));
+        }
         return INITIAL_HOF_ENTRIES;
       }
       return snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as HallOfFameEntry));
@@ -1064,17 +1101,19 @@ export class ArunodayRepository {
   }
 
   async saveRepoDocument(docu: RepoDocument): Promise<void> {
+    let finalDocu = docu;
     try {
-      await setDoc(doc(db, 'repo_documents', docu.id), cleanObject(docu));
+      finalDocu = await uploadAnyBase64InObject(docu, 'repo_documents');
+      await setDoc(doc(db, 'repo_documents', finalDocu.id), cleanObject(finalDocu));
     } catch (e) {
       console.warn("Firestore error saving document, saving locally...", e);
     }
     const docs = await this.getRepoDocuments();
-    const idx = docs.findIndex(d => d.id === docu.id);
+    const idx = docs.findIndex(d => d.id === finalDocu.id);
     if (idx >= 0) {
-      docs[idx] = docu;
+      docs[idx] = finalDocu;
     } else {
-      docs.push(docu);
+      docs.push(finalDocu);
     }
     localStorage.setItem('arunoday_repo_documents', JSON.stringify(docs));
   }
